@@ -72,13 +72,30 @@ class GroceryDaoTest {
     @Test
     fun updateItem_changesItemName() = runTest {
         dao.insertItem(GroceryItem(name = "Milk"))
-
         val items = dao.getAllItems().first()
-        assertEquals("Item should now be named cheese", "Milk", items[0].name)
-        dao.updateItem(items[0].copy(name = "Cheese"))
+        assertEquals("Item should be named milk", "Milk", items[0].name)
+
+        val updatedRows = dao.updateItem(items[0].copy(name = "Cheese"))
+        assertEquals(1, updatedRows)
 
         val updatedItems = dao.getAllItems().first()
-        assertEquals("Item should now be named cheese", "Cheese", updatedItems[0].name)
+        assertEquals(1, updatedItems.size)
+        assertEquals("Item should be named cheese after update", "Cheese", updatedItems[0].name)
+    }
+
+    @Test
+    fun updateItemOnNonexistentItem_returnsZeroAndDoesNotUpdateExistingItem() = runTest {
+        val generatedId = dao.insertItem(GroceryItem(name = "Milk"))
+        val items = dao.getAllItems().first()
+        assertEquals("Item should be named milk", "Milk", items[0].name)
+
+        val differentId = generatedId.toInt() + 1
+        val updatedRows = dao.updateItem(GroceryItem(id = differentId, name = "Cheese"))
+        assertEquals(0, updatedRows)
+
+        val updatedItems = dao.getAllItems().first()
+        assertEquals(1, updatedItems.size)
+        assertEquals("Item should still be named milk", "Milk", updatedItems[0].name)
     }
 
     @Test

@@ -17,7 +17,7 @@ interface GroceryDao {
     suspend fun insertItem(item: GroceryItem): Long
 
     @Update
-    suspend fun updateItem(item: GroceryItem)
+    suspend fun updateItem(item: GroceryItem): Int
 
     @Delete
     suspend fun deleteItem(item: GroceryItem)
