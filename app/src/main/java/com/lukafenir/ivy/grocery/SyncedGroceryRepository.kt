@@ -19,7 +19,9 @@ class SyncedGroceryRepository (
     }
 
     override suspend fun update(item: GroceryItem) {
-        TODO("Not yet implemented")
+        local.update(item)
+        remote.update(item)
+        Log.d("SyncedGroceryRepository", "Item updated in local and remote: $item")
     }
 
     override suspend fun delete(item: GroceryItem) {

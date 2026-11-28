@@ -50,7 +50,7 @@ class FirestoreGroceryRepositoryTest {
 
         val insertedId = repository.insert(item)
 
-        verify { itemDocument.set(mapOf("name" to "Milk", "isChecked" to false)) }
+        verify(exactly = 1) { itemDocument.set(mapOf("name" to "Milk", "isChecked" to false)) }
         assertEquals(1, insertedId)
     }
 
@@ -67,6 +67,29 @@ class FirestoreGroceryRepositoryTest {
     }
 
     @Test
+    @DisplayName("WHEN update called THEN item is re-written to Firestore with new data")
+    fun update_writesUpdatedItemToFirestore() = runTest {
+        every { itemsCollection.document("1") } returns itemDocument
+        every { itemDocument.set(any()) } returns voidTask
+
+        repository.update(GroceryItem(id = 1, name = "Red Milk"))
+
+        verify(exactly = 1) { itemDocument.set(mapOf("name" to "Red Milk", "isChecked" to false)) }
+    }
+
+    @Test
+    @DisplayName("GIVEN call to firestore fails WHEN update called THEN exception is thrown")
+    fun update_throwsExceptionOnFirestoreFailure() = runTest {
+        every { itemsCollection.document("1") } returns itemDocument
+        every { itemDocument.set(any()) } returns voidTask
+        every { voidTask.exception } returns FirebaseException("Firestore error")
+
+        assertThrows<FirebaseException> {
+            repository.update(GroceryItem(id = 1, name = "Milk"))
+        }
+    }
+
+    @Test
     @DisplayName("WHEN delete called THEN item is removed from Firestore")
     fun delete_removesItemFromFirestore() = runTest {
         val (_, itemToDelete, _) = setupItems()
@@ -74,7 +97,7 @@ class FirestoreGroceryRepositoryTest {
 
         repository.delete(itemToDelete)
 
-        verify { itemDocument.delete() }
+        verify(exactly = 1) { itemDocument.delete() }
     }
 
     @Test
@@ -97,7 +120,7 @@ class FirestoreGroceryRepositoryTest {
 
         repository.setChecked(itemToCheck.id, true)
 
-        verify { itemDocument.update(mapOf("isChecked" to true)) }
+        verify(exactly = 1) { itemDocument.update(mapOf("isChecked" to true)) }
     }
 
     @Test

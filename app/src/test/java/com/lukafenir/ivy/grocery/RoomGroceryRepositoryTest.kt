@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class RoomGroceryRepositoryTest {
 
@@ -32,12 +33,35 @@ class RoomGroceryRepositoryTest {
         val returnedId = repository.insert(item)
 
         assertEquals(generatedId, returnedId)
+        coVerify { dao.insertItem(item) }
+    }
+
+    @Test
+    @DisplayName("WHEN update called THEN DAO update is called")
+    fun update_callsDaoUpdate() = runTest {
+        val item = GroceryItem(id = 1, name = "Milk")
+        coEvery { dao.updateItem(item) } returns 1
+
+        repository.update(item)
+
+        coVerify { dao.updateItem(item) }
+    }
+
+    @Test
+    @DisplayName("GIVEN DAO update returns 0 WHEN update called THEN exception is thrown")
+    fun update_throwsExceptionOnZeroUpdate() = runTest {
+        val item = GroceryItem(id = 1, name = "Milk")
+        coEvery { dao.updateItem(item) } returns 0
+
+        assertThrows<ItemNotFoundException> {
+            repository.update(item)
+        }
     }
 
     @Test
     @DisplayName("WHEN delete called THEN DAO delete is called")
     fun delete_callsDaoDelete() = runTest {
-        val item = GroceryItem(name = "Milk")
+        val item = GroceryItem(id = 1, name = "Milk")
         coEvery { dao.deleteItem(item) } returns Unit
 
         repository.delete(item)
@@ -48,7 +72,7 @@ class RoomGroceryRepositoryTest {
     @Test
     @DisplayName("WHEN setChecked called THEN DAO setChecked is called")
     fun setChecked_callsDaoSetChecked() = runTest {
-        val item = GroceryItem(name = "Milk")
+        val item = GroceryItem(id = 1, name = "Milk")
         coEvery { dao.setChecked(item.id, true) } returns Unit
 
         repository.setChecked(item.id, true)

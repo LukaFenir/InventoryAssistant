@@ -22,7 +22,7 @@ class FirestoreGroceryRepository(private val firestore: FirebaseFirestore = Fire
     }
 
     override suspend fun update(item: GroceryItem) {
-        TODO("Not yet implemented")
+        itemsCollection.document(item.id.toString()).set(item.toMap()).await()
     }
 
     override suspend fun delete(item: GroceryItem) {
