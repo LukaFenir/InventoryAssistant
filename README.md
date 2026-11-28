@@ -12,7 +12,8 @@ Inventory Assistant (Ivy) is an educational Android project built as a hands-on 
 
 ## Current Features
 
-- Grocery list with adding and deleting items
+- Grocery list with adding, checking off and deleting items
+- Changes are written to Firestore as well as the device (anonymous sign-in)
 - Light and dark theme support
 - Custom colour palette designed to reduce eye strain for users with Irlens Syndrome
 - Bottom navigation between Home, Inventory, and Settings screens
@@ -35,4 +36,4 @@ Inventory Assistant (Ivy) is an educational Android project built as a hands-on 
 
 ## Status
 
-This is a work in progress. Data is persisted locally using Room. Planned next steps include checking off items, device sync, and additional list management features such as reordering items.
+This is a work in progress. Data is persisted locally using Room and copied to Firestore. Editing item names is in progress. Planned next steps include syncing changes between devices and reordering items.

@@ -11,7 +11,7 @@ The app will evolve through five iterations:
 3. **Independence**: Custom REST API with polling and FCM for background
 4. **Real-time optimization**: WebSockets for foreground, FCM for background
 
-**Current Status**: Iteration 1 - offline-first app with Room database for local persistence. The grocery list supports adding and checking off items, with data persisted locally.
+**Current Status**: Iteration 2 (in progress) - Room remains the source of truth, and every add, check, delete and update is also written to Firestore using anonymous auth. Not yet done: listening to Firestore and pulling other devices' changes into Room.
 
 ## Iteration 0: Basic App Shell
 
@@ -33,7 +33,7 @@ The app will evolve through five iterations:
 
 ---
 
-## Iteration 1: Offline-First with Room Database (Current)
+## Iteration 1: Offline-First with Room Database
 
 **Status**: ✅ Complete
 
@@ -85,7 +85,7 @@ This architecture makes it trivial to add Firebase or REST API later - you just 
 
 ---
 
-## Iteration 2: Firebase Implementation (Next)
+## Iteration 2: Firebase Implementation (Current)
 
 **Status**: 🔨 In Development
 
@@ -307,13 +307,13 @@ This architecture makes it trivial to add Firebase or REST API later - you just 
    - Build navigation and static UI
    - XML layouts with ViewBinding
 
-2. **Phase 1** (Current): Add Room database for local persistence
+2. **Phase 1** (Complete): Add Room database for local persistence
    - Implement Room database schema
    - Build Repository pattern and DAOs
    - Wire ViewModels to real data
    - Test offline functionality thoroughly
 
-3. **Phase 2**: Implement Firebase sync (Iteration 2)
+3. **Phase 2** (Current): Implement Firebase sync (Iteration 2)
    - Add Firebase to project
    - Implement authentication
    - Add sync logic to Repository
