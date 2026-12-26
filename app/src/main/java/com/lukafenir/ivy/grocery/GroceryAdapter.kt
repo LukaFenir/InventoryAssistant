@@ -1,5 +1,6 @@
 package com.lukafenir.ivy.grocery
 
+import android.graphics.Paint
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -15,6 +16,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.lukafenir.ivy.R
 
 class GroceryAdapter(
@@ -63,7 +65,8 @@ class GroceryAdapter(
         val item = getItem(position)
         holder.groceryName.text = item.name
         // Children that handle touch themselves (checkbox, delete, open EditText) keep their own presses
-        holder.itemView.setOnLongClickListener { onStartEdit(item, editingText); true }
+        holder.groceryCard.setOnLongClickListener { onStartEdit(item, editingText); true }
+        holder.showChecked(item.isChecked, isEditing = isInManagementMode && item.id == editingItemId)
 
         if (isInManagementMode){
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
@@ -71,7 +74,7 @@ class GroceryAdapter(
             holder.groceryDeleteButton.visibility = View.VISIBLE
             holder.groceryDeleteButton.setOnClickListener { onDeleteItem(item) }
             // While another item is being edited, a single tap moves the edit to this one
-            holder.itemView.setOnClickListener {
+            holder.groceryCard.setOnClickListener {
                 if (editingItemId != null && editingItemId != item.id) onStartEdit(item, editingText)
             }
             if(item.id == editingItemId) {
@@ -102,8 +105,8 @@ class GroceryAdapter(
                 holder.groceryNameEdit.setText(null)
             }
         } else {
-            holder.itemView.setOnClickListener(null)
-            holder.itemView.isClickable = false
+            holder.groceryCard.setOnClickListener(null)
+            holder.groceryCard.isClickable = false
             holder.editingBoundId = null
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
             holder.groceryNameEdit.setOnEditorActionListener(null)
@@ -124,6 +127,7 @@ class GroceryAdapter(
     }
 
     class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        val groceryCard: MaterialCardView = itemView.findViewById(R.id.groceryCard)
         val groceryName: TextView = itemView.findViewById(R.id.groceryName)
         val groceryCheckBox: CheckBox = itemView.findViewById(R.id.groceryCheckBox)
         val groceryDeleteButton: MaterialButton = itemView.findViewById(R.id.groceryDeleteButton)
@@ -131,6 +135,21 @@ class GroceryAdapter(
 
         /** The id of the item this holder's EditText was set up for, or null when not editing. */
         var editingBoundId: Int? = null
+
+        /** Crosses out and fades a checked item. An item being edited isn't faded, so it stays readable. */
+        fun showChecked(isChecked: Boolean, isEditing: Boolean) {
+            groceryName.paintFlags = if (isChecked) {
+                groceryName.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                groceryName.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            }
+            // Fade the card, not itemView: RecyclerView's item animator resets itemView's alpha to 1
+            groceryCard.alpha = if (isChecked && !isEditing) CHECKED_ALPHA else 1f
+        }
+    }
+
+    private companion object {
+        const val CHECKED_ALPHA = 0.5f
     }
 
     private fun EditText.focusAndShowKeyboard() {
