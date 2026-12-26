@@ -17,4 +17,8 @@
 
 - Finish editing item names (#2) — see `CLAUDE.md` for the remaining steps
 - Sync data between devices
-- Reordering items
+- Reordering items — the 6-dot handles already show in management mode but do nothing yet. The plan:
+    - Dragging a handle reorders the list (`ItemTouchHelper`, started by touching the handle, not by long-click, which means rename).
+    - The order is saved: a position column on `GroceryItem`, `ORDER BY` in the DAO, and a Room migration that keeps existing items (the database is still version 1, so this is its first migration).
+    - The order syncs to Firestore, local first like every other write.
+    - Give the handle an accessible label and a non-drag way to move items (it is hidden from screen readers until it works).

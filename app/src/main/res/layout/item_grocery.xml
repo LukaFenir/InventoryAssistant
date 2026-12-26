@@ -70,6 +70,17 @@
                 app:iconPadding="0dp"
                 app:iconTint="?attr/colorOnSurface" />
 
+            <!-- Icon only for now; reordering is planned in docs/IDEAS.md -->
+            <ImageView
+                android:id="@+id/groceryDragHandle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:importantForAccessibility="no"
+                android:scaleType="center"
+                android:src="@drawable/ic_drag_handle"
+                android:visibility="gone"
+                app:tint="?attr/colorOnSurface" />
+
         </LinearLayout>
 
     </com.google.android.material.card.MaterialCardView>

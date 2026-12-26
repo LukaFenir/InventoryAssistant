@@ -9,6 +9,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.getSystemService
 import androidx.core.widget.doAfterTextChanged
@@ -72,6 +73,7 @@ class GroceryAdapter(
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
             holder.groceryCheckBox.visibility = View.INVISIBLE
             holder.groceryDeleteButton.visibility = View.VISIBLE
+            holder.groceryDragHandle.visibility = View.VISIBLE
             holder.groceryDeleteButton.setOnClickListener { onDeleteItem(item) }
             // While another item is being edited, a single tap moves the edit to this one
             holder.groceryCard.setOnClickListener {
@@ -118,6 +120,7 @@ class GroceryAdapter(
                 onCheckedChanged(item, isChecked)
             }
             holder.groceryDeleteButton.visibility = View.GONE
+            holder.groceryDragHandle.visibility = View.GONE
         }
     }
 
@@ -131,6 +134,7 @@ class GroceryAdapter(
         val groceryName: TextView = itemView.findViewById(R.id.groceryName)
         val groceryCheckBox: CheckBox = itemView.findViewById(R.id.groceryCheckBox)
         val groceryDeleteButton: MaterialButton = itemView.findViewById(R.id.groceryDeleteButton)
+        val groceryDragHandle: ImageView = itemView.findViewById(R.id.groceryDragHandle)
         val groceryNameEdit: EditText = itemView.findViewById(R.id.groceryNameEdit)
 
         /** The id of the item this holder's EditText was set up for, or null when not editing. */
