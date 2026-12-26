@@ -1,61 +1,143 @@
 package com.lukafenir.ivy.grocery
 
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.TextView
+import androidx.core.content.getSystemService
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import androidx.transition.Visibility
 import com.google.android.material.button.MaterialButton
 import com.lukafenir.ivy.R
 
 class GroceryAdapter(
     private val onCheckedChanged: (GroceryItem, Boolean) -> Unit,
-    private val onLongClick: (GroceryItem) -> Unit,
-    private val onDeleteItem: (GroceryItem) -> Unit
-) : ListAdapter<GroceryItem, GroceryAdapter.ViewHolder>(GroceryDiffCallback()) {
+    private val onStartEdit: (item: GroceryItem, unsavedName: String?) -> Unit,
+    private val onDeleteItem: (GroceryItem) -> Unit,
+    private val onSaveEdit: (GroceryItem, String) -> Unit
+): ListAdapter<GroceryItem, GroceryAdapter.ViewHolder>(GroceryDiffCallback()) {
 
     private var isInManagementMode: Boolean = false
+    private var editingItemId: Int? = null
+
+    /** The text typed so far for the item being edited. Kept here because its row can be recycled. */
+    private var editingText: String? = null
 
     fun setManagementMode(inMode: Boolean){
+        // Returning to the app re-sends the same mode; rebinding then would reset text being typed
+        if (isInManagementMode == inMode) return
         isInManagementMode = inMode
         notifyDataSetChanged()
     }
 
+    fun setEditingItem(id: Int?){
+        if (editingItemId == id) return
+        val previousId = editingItemId
+        editingItemId = id
+        editingText = null
+        // Only rebind the rows whose editing state changed
+        listOf(previousId, id).distinct().filterNotNull().forEach { changedId ->
+            val position = currentList.indexOfFirst { it.id == changedId }
+            if (position != -1) notifyItemChanged(position)
+        }
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_grocery, parent, false)
-        return ViewHolder(view)
+        val holder = ViewHolder(view)
+        holder.groceryNameEdit.doAfterTextChanged { text ->
+            val boundId = holder.editingBoundId
+            if (boundId != null && boundId == editingItemId) editingText = text.toString()
+        }
+        return holder
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = getItem(position)
         holder.groceryName.text = item.name
+        // Children that handle touch themselves (checkbox, delete, open EditText) keep their own presses
+        holder.itemView.setOnLongClickListener { onStartEdit(item, editingText); true }
 
         if (isInManagementMode){
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
             holder.groceryCheckBox.visibility = View.INVISIBLE
             holder.groceryDeleteButton.visibility = View.VISIBLE
             holder.groceryDeleteButton.setOnClickListener { onDeleteItem(item) }
+            // While another item is being edited, a single tap moves the edit to this one
+            holder.itemView.setOnClickListener {
+                if (editingItemId != null && editingItemId != item.id) onStartEdit(item, editingText)
+            }
+            if(item.id == editingItemId) {
+                holder.groceryNameEdit.visibility = View.VISIBLE
+                holder.groceryName.visibility = View.GONE
+                // Only set up the field when editing starts, so a rebind while typing keeps the text
+                if (holder.editingBoundId != item.id) {
+                    holder.editingBoundId = item.id
+                    holder.groceryNameEdit.setText(editingText ?: item.name)
+                    holder.groceryNameEdit.post { holder.groceryNameEdit.focusAndShowKeyboard() }
+                }
+                holder.groceryNameEdit.setOnEditorActionListener { view, actionId, event ->
+                    // IME_ACTION_DONE from the soft keyboard; Enter key event from a hardware keyboard
+                    val isDone = actionId == EditorInfo.IME_ACTION_DONE
+                    val isEnter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+                    if (isDone || isEnter) {
+                        onSaveEdit(item, view.text.toString())
+                        true
+                    } else {
+                        false
+                    }
+                }
+            } else {
+                holder.editingBoundId = null
+                holder.groceryName.visibility = View.VISIBLE
+                holder.groceryNameEdit.visibility = View.GONE
+                holder.groceryNameEdit.setOnEditorActionListener(null)
+                holder.groceryNameEdit.setText(null)
+            }
         } else {
-            holder.groceryCheckBox.visibility = View.VISIBLE
+            holder.itemView.setOnClickListener(null)
+            holder.itemView.isClickable = false
+            holder.editingBoundId = null
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
+            holder.groceryNameEdit.setOnEditorActionListener(null)
+            holder.groceryNameEdit.visibility = View.GONE
+            holder.groceryName.visibility = View.VISIBLE
+            holder.groceryCheckBox.visibility = View.VISIBLE
             holder.groceryCheckBox.isChecked = item.isChecked
             holder.groceryCheckBox.setOnCheckedChangeListener { _, isChecked ->
                 onCheckedChanged(item, isChecked)
             }
-            holder.itemView.setOnClickListener(null)
-            holder.itemView.setOnLongClickListener { onLongClick(item); true }
             holder.groceryDeleteButton.visibility = View.GONE
         }
+    }
+
+    override fun onViewRecycled(holder: ViewHolder) {
+        // Otherwise a reused row would show the discarded text the next time this item is edited
+        holder.editingBoundId = null
     }
 
     class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val groceryName: TextView = itemView.findViewById(R.id.groceryName)
         val groceryCheckBox: CheckBox = itemView.findViewById(R.id.groceryCheckBox)
         val groceryDeleteButton: MaterialButton = itemView.findViewById(R.id.groceryDeleteButton)
+        val groceryNameEdit: EditText = itemView.findViewById(R.id.groceryNameEdit)
+
+        /** The id of the item this holder's EditText was set up for, or null when not editing. */
+        var editingBoundId: Int? = null
+    }
+
+    private fun EditText.focusAndShowKeyboard() {
+        if (!isAttachedToWindow || visibility != View.VISIBLE) return
+        requestFocus()
+        setSelection(text.length)
+        context.getSystemService<InputMethodManager>()?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
     }
 }
 

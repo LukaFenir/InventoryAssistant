@@ -5,11 +5,15 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.getSystemService
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.activity.viewModels
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -48,6 +52,7 @@ class GroceryListActivity : AppCompatActivity() {
         setupNavigation()
         setupRecyclerView()
         setupManagementMode()
+        setupCancelEditOnKeyboardClose()
         setupAddItem()
         disableTransition()
     }
@@ -74,8 +79,12 @@ class GroceryListActivity : AppCompatActivity() {
     private fun setupRecyclerView() {
         adapter = GroceryAdapter(
             onCheckedChanged = { item, isChecked -> viewModel.setChecked(item.id, isChecked) },
-            onLongClick = { _ -> if(!viewModel.isInManagementMode.value) viewModel.enterManagementMode() }, //add "inline edit"
-            onDeleteItem = { item -> viewModel.deleteItem(item) }
+            onStartEdit = { item, unsavedName -> viewModel.startEditing(item, unsavedName) },
+            onDeleteItem = { item -> viewModel.deleteItem(item) },
+            onSaveEdit = { item, newName ->
+                viewModel.renameItem(item.id, newName)
+                hideKeyboard()
+            }
         )
         binding.groceryRecyclerView.layoutManager = LinearLayoutManager(this)
         binding.groceryRecyclerView.adapter = adapter
@@ -99,18 +108,56 @@ class GroceryListActivity : AppCompatActivity() {
         }
 
         exitManagementModeOnBackPressed = onBackPressedDispatcher.addCallback(this, enabled = false) {
-            viewModel.exitManagementMode()
+            // Reached mid-edit only when no keyboard is showing (e.g. a hardware keyboard)
+            if (viewModel.editingItemId.value != null) {
+                viewModel.cancelEditing()
+            } else {
+                viewModel.exitManagementMode()
+            }
         }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.isInManagementMode.collect { isInManagementMode ->
+                    // Close the add-item keyboard, unless entering via an edit (which opens its own)
+                    if (isInManagementMode && viewModel.editingItemId.value == null) {
+                        binding.itemNameInput.clearFocus()
+                        hideKeyboard()
+                    }
                     binding.normalHeader.visibility = if (isInManagementMode) View.GONE else View.VISIBLE
                     binding.managementBar.visibility = if (isInManagementMode) View.VISIBLE else View.GONE
                     adapter.setManagementMode(isInManagementMode)
                     exitManagementModeOnBackPressed.isEnabled = isInManagementMode
                 }
             }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.editingItemId.collect { editingItemId ->
+                    adapter.setEditingItem(editingItemId)
+                }
+            }
+        }
+    }
+
+    /**
+     * Cancels the edit when the user closes the keyboard. The keyboard consumes that Back press,
+     * so the back callback never sees it; watching the keyboard's visibility also covers its
+     * own close button.
+     */
+    private fun setupCancelEditOnKeyboardClose() {
+        var wasKeyboardVisible = false
+        // On the decor view because AppCompat consumes the insets before they reach binding.root
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
+            val isKeyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            // Without window focus the user is switching apps, which shouldn't lose the edit
+            if (wasKeyboardVisible && !isKeyboardVisible && hasWindowFocus()) {
+                viewModel.cancelEditing()
+            }
+            wasKeyboardVisible = isKeyboardVisible
+            // Setting a listener replaces the default handling, so pass the insets on
+            ViewCompat.onApplyWindowInsets(view, insets)
         }
     }
 
@@ -122,6 +169,12 @@ class GroceryListActivity : AppCompatActivity() {
                 binding.itemNameInput.text.clear()
             }
         }
+    }
+
+    private fun hideKeyboard() {
+        getSystemService<InputMethodManager>()?.hideSoftInputFromWindow(binding.root.windowToken, 0)
+        // Clear focus so it doesn't jump to another EditText (e.g. itemNameInput)
+        currentFocus?.clearFocus()
     }
 
     private fun disableTransition() {

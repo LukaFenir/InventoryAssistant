@@ -99,6 +99,309 @@ class GroceryViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    @DisplayName("WHEN renameItem called THEN updates item in repository")
+    fun renameItem_updatesItemInRepository() = runTest {
+        // Start a subscriber so WhileSubscribed activates the upstream Flow
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+
+        viewModel.renameItem(1, "Cheese")
+
+        val items = viewModel.allItems.value
+        assertEquals(1, items.size, "Should be one item after rename")
+        assertEquals("Cheese", items[0].name, "The item's name should be Cheese")
+        assertEquals(false, items[0].isChecked, "The item should be unchecked")
+
+        collectJob.cancel()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", " ", "\t", "\n"])
+    @DisplayName("WHEN renameItem called with empty string THEN doesn't update item in repository")
+    fun renameItemWithEmptyString_doesNotUpdateItemInRepository(emptyString: String) = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+
+        viewModel.renameItem(1, emptyString)
+
+        val items = viewModel.allItems.value
+        assertEquals(1, items.size, "Should still be one item")
+        assertEquals("Milk", items[0].name, "The item should keep its old name")
+        assertEquals(0, repository.updateCallCount, "Repository update should not be called")
+
+        collectJob.cancel()
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @MethodSource("whitespaceArguments")
+    @DisplayName("WHEN renameItem called with whitespace THEN updates repository stripped of whitespace")
+    fun renameItemWithWhitespace_updatesRepositoryStrippedOfWhitespace(withWhitespace: String, expected: String) = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Bread")
+
+        viewModel.renameItem(1, withWhitespace)
+
+        val items = viewModel.allItems.value
+        assertEquals(1, items.size, "Should be one item")
+        assertEquals(expected, items[0].name, "Item name should be stripped of whitespace")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN renameItem called on checked item THEN item stays checked")
+    fun renameItemOnCheckedItem_keepsItemChecked() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.setChecked(1, true)
+
+        viewModel.renameItem(1, "Cheese")
+
+        val items = viewModel.allItems.value
+        assertEquals("Cheese", items[0].name, "The item's name should be Cheese")
+        assertEquals(true, items[0].isChecked, "The item should still be checked")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN renameItem called THEN editingItemId is cleared")
+    fun renameItem_clearsEditingItemId() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.renameItem(1, "Cheese")
+
+        assertEquals(null, viewModel.editingItemId.value, "Editing should have ended")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN renameItem called with empty string THEN editingItemId is cleared")
+    fun renameItemWithEmptyString_clearsEditingItemId() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.renameItem(1, "  ")
+
+        assertEquals(null, viewModel.editingItemId.value, "Editing should have been cancelled")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN renameItem called with unchanged name THEN doesn't update item in repository")
+    fun renameItemWithSameName_doesNotUpdateItemInRepository() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+
+        viewModel.renameItem(1, " Milk ")
+
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The item should keep its name")
+        assertEquals(0, repository.updateCallCount, "Repository update should not be called")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN renameItem called on id that doesn't exist THEN no item is changed")
+    fun renameItemOnNonexistentId_noItemIsChanged() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+
+        viewModel.renameItem(77, "Cheese")
+
+        val items = viewModel.allItems.value
+        assertEquals(1, items.size, "Should still be one item")
+        assertEquals("Milk", items[0].name, "The item should keep its name")
+        assertEquals(0, repository.updateCallCount, "Repository update should not be called")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN repository throws on rename THEN doesn't crash AND editingItemId is cleared")
+    fun renameItemRepositoryThrows_doesNotCrashAndClearsEditingItemId() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.startEditing(viewModel.allItems.value[0])
+        repository.shouldThrowOnUpdate = true
+
+        // An uncaught exception here would fail the test
+        viewModel.renameItem(1, "Cheese")
+        advanceUntilIdle()
+
+        assertEquals(1, repository.updateCallCount, "Repository update should have been attempted")
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The item should keep its name")
+        assertEquals(null, viewModel.editingItemId.value, "Editing should have ended")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called THEN editingItemId is set")
+    fun startEditing_setsEditingItemId() {
+        viewModel.startEditing(GroceryItem(5, "Milk"))
+        assertEquals(5, viewModel.editingItemId.value)
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called outside management mode THEN enters management mode")
+    fun startEditingOutsideManagementMode_entersManagementMode() {
+        viewModel.startEditing(GroceryItem(5, "Milk"))
+        assertTrue(viewModel.isInManagementMode.value)
+        assertEquals(5, viewModel.editingItemId.value)
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called outside management mode AND management mode exited THEN both are cleared")
+    fun startEditingThenExitManagementMode_clearsModeAndEditingItemId() {
+        viewModel.startEditing(GroceryItem(5, "Milk"))
+        viewModel.exitManagementMode()
+        assertFalse(viewModel.isInManagementMode.value)
+        assertEquals(null, viewModel.editingItemId.value)
+    }
+
+    @Test
+    @DisplayName("WHEN editing AND management mode exited THEN editingItemId is cleared")
+    fun startEditingThenExitManagementMode_clearsEditingItemId() {
+        viewModel.enterManagementMode()
+        viewModel.startEditing(GroceryItem(5, "Milk"))
+        viewModel.exitManagementMode()
+        assertEquals(null, viewModel.editingItemId.value)
+    }
+
+    @Test
+    @DisplayName("WHEN cancelEditing called THEN editingItemId is cleared AND stays in management mode")
+    fun cancelEditing_clearsEditingItemIdAndStaysInManagementMode() {
+        viewModel.startEditing(GroceryItem(5, "Milk"))
+
+        viewModel.cancelEditing()
+
+        assertEquals(null, viewModel.editingItemId.value, "Editing should have ended")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+    }
+
+    @Test
+    @DisplayName("WHEN cancelEditing called THEN doesn't update item in repository")
+    fun cancelEditing_doesNotUpdateItemInRepository() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.cancelEditing()
+
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The item should keep its name")
+        assertEquals(0, repository.updateCallCount, "Repository update should not be called")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called on another item THEN unsaved name is saved AND edit moves")
+    fun startEditingAnotherItem_savesUnsavedNameAndMovesEdit() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.addItem("Eggs")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.startEditing(viewModel.allItems.value[1], unsavedName = "Cheese")
+        advanceUntilIdle()
+
+        assertEquals("Cheese", viewModel.allItems.value[0].name, "The first item's name should be Cheese")
+        assertEquals("Eggs", viewModel.allItems.value[1].name, "The second item should keep its name")
+        assertEquals(1, repository.updateCallCount, "Repository update should be called 1 times")
+        assertEquals(2, viewModel.editingItemId.value, "Item 2 should be being edited")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called on another item with blank unsaved name THEN name is kept AND edit moves")
+    fun startEditingAnotherItemWithBlankName_keepsNameAndMovesEdit() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.addItem("Eggs")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.startEditing(viewModel.allItems.value[1], unsavedName = "  ")
+        advanceUntilIdle()
+
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The first item's name should be Milk")
+        assertEquals("Eggs", viewModel.allItems.value[1].name, "The second item should keep its name")
+        assertEquals(0, repository.updateCallCount, "Repository update should be called 0 times")
+        assertEquals(2, viewModel.editingItemId.value, "Item 2 should be being edited")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called on another item with unchanged name THEN doesn't update item in repository")
+    fun startEditingAnotherItemWithSameName_doesNotUpdateItemInRepository() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.addItem("Eggs")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.startEditing(viewModel.allItems.value[1], unsavedName = "Milk")
+        advanceUntilIdle()
+
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The first item's name should be Milk")
+        assertEquals("Eggs", viewModel.allItems.value[1].name, "The second item should keep its name")
+        assertEquals(0, repository.updateCallCount, "Repository update should be called 0 times")
+        assertEquals(2, viewModel.editingItemId.value, "Item 2 should be being edited")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN startEditing called on the item being edited THEN nothing is saved AND edit continues")
+    fun startEditingSameItem_doesNotSaveAndKeepsEditing() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.addItem("Eggs")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.startEditing(viewModel.allItems.value[0], unsavedName = "Cheese")
+        advanceUntilIdle()
+
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The first item's name should be Milk")
+        assertEquals("Eggs", viewModel.allItems.value[1].name, "The second item should keep its name")
+        assertEquals(0, repository.updateCallCount, "Repository update should be called 0 times")
+        assertEquals(1, viewModel.editingItemId.value, "Item 1 should be being edited")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN repository throws while moving the edit THEN doesn't crash AND edit moves")
+    fun startEditingAnotherItemRepositoryThrows_doesNotCrashAndMovesEdit() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.addItem("Eggs")
+        viewModel.startEditing(viewModel.allItems.value[0])
+        repository.shouldThrowOnUpdate = true
+
+        viewModel.startEditing(viewModel.allItems.value[1], unsavedName = "Cheese")
+        advanceUntilIdle()
+
+        assertEquals("Milk", viewModel.allItems.value[0].name, "The first item's name should be Milk")
+        assertEquals("Eggs", viewModel.allItems.value[1].name, "The second item should keep its name")
+        assertEquals(1, repository.updateCallCount, "Repository update should be called 1 times")
+        assertEquals(2, viewModel.editingItemId.value, "Item 2 should be being edited")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+
+        collectJob.cancel()
+    }
+
     companion object {
         @JvmStatic
         fun whitespaceArguments() = listOf(
