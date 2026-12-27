@@ -32,6 +32,11 @@ android {
         viewBinding = true
     }
 
+    sourceSets {
+        // Lets migration tests open older versions of the database
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -40,6 +45,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 tasks.withType<Test> {
