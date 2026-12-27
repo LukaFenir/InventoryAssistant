@@ -1,8 +1,10 @@
 package com.lukafenir.ivy.grocery
 
+import android.annotation.SuppressLint
 import android.graphics.Paint
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -24,7 +26,9 @@ class GroceryAdapter(
     private val onCheckedChanged: (GroceryItem, Boolean) -> Unit,
     private val onStartEdit: (item: GroceryItem, unsavedName: String?) -> Unit,
     private val onDeleteItem: (GroceryItem) -> Unit,
-    private val onSaveEdit: (GroceryItem, String) -> Unit
+    private val onSaveEdit: (GroceryItem, String) -> Unit,
+    private val onStartDrag: (holder: ViewHolder, unsavedName: String?) -> Unit,
+    private val onReorder: (orderedIds: List<Int>) -> Unit
 ): ListAdapter<GroceryItem, GroceryAdapter.ViewHolder>(GroceryDiffCallback()) {
 
     private var isInManagementMode: Boolean = false
@@ -32,6 +36,41 @@ class GroceryAdapter(
 
     /** The text typed so far for the item being edited. Kept here because its row can be recycled. */
     private var editingText: String? = null
+
+    /** The ids in the order shown when a drag started, or null when nothing is being dragged. */
+    private var orderBeforeDrag: List<Int>? = null
+
+    /** The ids in the order the current drag has put them in. */
+    private var dragOrder: List<Int>? = null
+
+    /** Shows [items]. During a drag they keep the dragged order, which isn't saved until the drop. */
+    fun showItems(items: List<GroceryItem>) {
+        submitList(dragOrder?.let { items.inOrder(it) } ?: items)
+    }
+
+    fun startDrag() {
+        orderBeforeDrag = currentList.map { it.id }
+        dragOrder = orderBeforeDrag
+    }
+
+    /** Moves a row while it is dragged. Returns false if either row has gone. */
+    fun moveItem(from: Int, to: Int): Boolean {
+        if (from !in currentList.indices || to !in currentList.indices) return false
+        val items = currentList.toMutableList()
+        items.add(to, items.removeAt(from))
+        dragOrder = items.map { it.id }
+        submitList(items)
+        return true
+    }
+
+    fun endDrag() {
+        // Not currentList: it may not have caught up with the last move yet
+        val newOrder = dragOrder
+        val hasMoved = newOrder != orderBeforeDrag
+        orderBeforeDrag = null
+        dragOrder = null
+        if (newOrder != null && hasMoved) onReorder(newOrder)
+    }
 
     fun setManagementMode(inMode: Boolean){
         // Returning to the app re-sends the same mode; rebinding then would reset text being typed
@@ -48,16 +87,23 @@ class GroceryAdapter(
         // Only rebind the rows whose editing state changed
         listOf(previousId, id).distinct().filterNotNull().forEach { changedId ->
             val position = currentList.indexOfFirst { it.id == changedId }
-            if (position != -1) notifyItemChanged(position)
+            // The payload keeps the same ViewHolder, which may be in the middle of a drag
+            if (position != -1) notifyItemChanged(position, REBIND_IN_PLACE)
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility") // The handle has no click action
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_grocery, parent, false)
         val holder = ViewHolder(view)
         holder.groceryNameEdit.doAfterTextChanged { text ->
             val boundId = holder.editingBoundId
             if (boundId != null && boundId == editingItemId) editingText = text.toString()
+        }
+        holder.groceryDragHandle.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) onStartDrag(holder, editingText)
+            // Consumed so that holding the handle still doesn't long-click the card and start an edit
+            true
         }
         return holder
     }
@@ -164,12 +210,19 @@ class GroceryAdapter(
     }
 }
 
+/** Payload that rebinds a row without replacing its ViewHolder. */
+private val REBIND_IN_PLACE = Any()
+
 class GroceryDiffCallback : DiffUtil.ItemCallback<GroceryItem>() {
     override fun areItemsTheSame(oldItem: GroceryItem, newItem: GroceryItem): Boolean {
         return oldItem.id == newItem.id
     }
 
     override fun areContentsTheSame(oldItem: GroceryItem, newItem: GroceryItem): Boolean {
-        return oldItem == newItem
+        // Position isn't shown, and ignoring it saves rebinding every row after a drop
+        return oldItem.copy(position = newItem.position) == newItem
     }
+
+    // Any payload keeps the same ViewHolder, which may be in the middle of a drag
+    override fun getChangePayload(oldItem: GroceryItem, newItem: GroceryItem): Any = REBIND_IN_PLACE
 }

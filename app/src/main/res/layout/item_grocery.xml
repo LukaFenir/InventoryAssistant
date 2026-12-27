@@ -70,7 +70,6 @@
                 app:iconPadding="0dp"
                 app:iconTint="?attr/colorOnSurface" />
 
-            <!-- Icon only for now; reordering is planned in docs/IDEAS.md -->
             <ImageView
                 android:id="@+id/groceryDragHandle"
                 android:layout_width="48dp"

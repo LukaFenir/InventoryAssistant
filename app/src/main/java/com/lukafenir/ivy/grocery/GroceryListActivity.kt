@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.lukafenir.ivy.databinding.ActivityGroceryListBinding
 import com.lukafenir.ivy.home.MainActivity
@@ -31,6 +32,7 @@ class GroceryListActivity : AppCompatActivity() {
         GroceryViewModelFactory(SyncedGroceryRepository(local, remote))
     }
     private lateinit var adapter: GroceryAdapter
+    private lateinit var itemTouchHelper: ItemTouchHelper
 
     private lateinit var binding: ActivityGroceryListBinding
 
@@ -84,15 +86,26 @@ class GroceryListActivity : AppCompatActivity() {
             onSaveEdit = { item, newName ->
                 viewModel.renameItem(item.id, newName)
                 hideKeyboard()
-            }
+            },
+            onStartDrag = { holder, unsavedName ->
+                if (viewModel.editingItemId.value != null) {
+                    // Save first: closing the keyboard cancels an edit that is still open
+                    viewModel.finishEditing(unsavedName)
+                    hideKeyboard()
+                }
+                itemTouchHelper.startDrag(holder)
+            },
+            onReorder = { orderedIds -> viewModel.reorderItems(orderedIds) }
         )
+        itemTouchHelper = ItemTouchHelper(GroceryDragCallback(adapter))
+        itemTouchHelper.attachToRecyclerView(binding.groceryRecyclerView)
         binding.groceryRecyclerView.layoutManager = LinearLayoutManager(this)
         binding.groceryRecyclerView.adapter = adapter
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.allItems.collect { items ->
-                    adapter.submitList(items)
+                    adapter.showItems(items)
                 }
             }
         }

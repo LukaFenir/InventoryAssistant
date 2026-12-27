@@ -40,6 +40,13 @@ class GroceryDiffCallbackTest {
     }
 
     @Test
+    @DisplayName("WHEN two items only have different positions THEN areContentsTheSame returns true")
+    fun areContentsTheSame_differentPosition_returnsTrue() {
+        val item = GroceryItem(id = 1, name = "Milk", position = 1)
+        assertTrue(diffCallback.areContentsTheSame(item, item.copy(position = 2)))
+    }
+
+    @Test
     @DisplayName("WHEN two items have different checked state THEN areContentsTheSame returns false")
     fun areContentsTheSame_differentCheckedState_returnsFalse() {
         val item1 = GroceryItem(id = 1, name = "Milk", isChecked = false)
