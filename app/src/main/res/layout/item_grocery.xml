@@ -74,7 +74,6 @@
                 android:id="@+id/groceryDragHandle"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:importantForAccessibility="no"
                 android:scaleType="center"
                 android:src="@drawable/ic_drag_handle"
                 android:visibility="gone"

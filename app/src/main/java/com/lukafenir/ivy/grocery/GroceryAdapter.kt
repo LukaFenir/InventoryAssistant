@@ -14,6 +14,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.getSystemService
+import androidx.core.view.ViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -105,7 +106,22 @@ class GroceryAdapter(
             // Consumed so that holding the handle still doesn't long-click the card and start an edit
             true
         }
+        // Screen readers offer these instead of dragging. Added once per holder, not on every bind.
+        holder.addMoveAction(R.string.move_up, offset = -1)
+        holder.addMoveAction(R.string.move_down, offset = 1)
         return holder
+    }
+
+    private fun ViewHolder.addMoveAction(labelId: Int, offset: Int) {
+        ViewCompat.addAccessibilityAction(groceryDragHandle, itemView.context.getString(labelId)) { _, _ ->
+            val from = bindingAdapterPosition
+            val to = from + offset
+            if (from !in currentList.indices || to !in currentList.indices) return@addAccessibilityAction false
+            val ids = currentList.map { it.id }.toMutableList()
+            ids.add(to, ids.removeAt(from))
+            onReorder(ids)
+            true
+        }
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -120,6 +136,8 @@ class GroceryAdapter(
             holder.groceryCheckBox.visibility = View.INVISIBLE
             holder.groceryDeleteButton.visibility = View.VISIBLE
             holder.groceryDragHandle.visibility = View.VISIBLE
+            holder.groceryDragHandle.contentDescription =
+                holder.itemView.context.getString(R.string.reorder_item, item.name)
             holder.groceryDeleteButton.setOnClickListener { onDeleteItem(item) }
             // While another item is being edited, a single tap moves the edit to this one
             holder.groceryCard.setOnClickListener {
