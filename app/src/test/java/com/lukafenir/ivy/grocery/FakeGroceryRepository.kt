@@ -12,6 +12,8 @@ class FakeGroceryRepository : GroceryRepository {
     var shouldHangOnDelete = false
 
     var deleteCallCount = 0
+    var shouldThrowOnUpdate = false
+    var updateCallCount = 0
 
     override val allItems: Flow<List<GroceryItem>> = itemsFlow
 
@@ -23,6 +25,8 @@ class FakeGroceryRepository : GroceryRepository {
     }
 
     override suspend fun update(item: GroceryItem) {
+        updateCallCount++
+        if (shouldThrowOnUpdate) throw ItemNotFoundException(item.id)
         val index = items.indexOfFirst { it.id == item.id }
         if (index != -1) {
             items[index] = item

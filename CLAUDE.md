@@ -13,6 +13,12 @@ Repository pattern — `GroceryRepository` interface with three implementations:
 - `FirestoreGroceryRepository` — remote Firestore (secondary, write-only for now)
 - `SyncedGroceryRepository` — wraps both, fans out every operation to local first then remote. The ViewModel uses this one. `allItems` Flow comes only from local.
 
+**Sync rules (keep these when changing repositories):**
+- Room is the source of truth; Firestore is a copy of it.
+- Local is always written before remote. If local throws, remote is not called. Every `SyncedGroceryRepository` operation is tested for this (`coVerifyOrder` on success, `coVerify(exactly = 0)` on local failure).
+- `RoomGroceryRepository.update()` throws `ItemNotFoundException` when the DAO updates 0 rows, so a missing local item never reaches Firestore (prevents bringing back deleted items).
+- `FirestoreGroceryRepository.update()` deliberately uses `set()` (upsert), not `update()`. If the remote insert never arrived, the document is recreated from local rather than failing with `NOT_FOUND`. It looks identical to `insert()` on purpose — don't "fix" it.
+
 Iteration roadmap (from `ARCHITECTURE_EVOLUTION.md`):
 1. ✅ Offline-first with Room
 2. 🔄 Firebase sync (in progress)
@@ -22,17 +28,27 @@ Iteration roadmap (from `ARCHITECTURE_EVOLUTION.md`):
 
 ---
 
-## Current branch: `main`
+## Implemented features
 
-*No feature branch in progress — next branch will document its scope here.*
+- Management mode (manage button, or long-clicking an item to edit it) with per-item delete — `onDeleteItem` wired to `viewModel.deleteItem(item)`
+- Checkbox toggling — `setChecked()` works end-to-end (local + remote) via `SyncedGroceryRepository`
+- Each item is a rounded `MaterialCardView`. Checked items are crossed out and faded (except while being edited). The alpha is set on the card, not `itemView`, because RecyclerView's item animator resets `itemView` alpha to 1.
+- Inline rename (#2, branch `edit_items`, not yet merged):
+  - Long-clicking **anywhere on an item's row** (in or out of management mode) calls `startEditing(item)`, which sets `editingItemId` and enters management mode (id first, so the management-mode collector knows an edit is starting). The `EditText` is focused and the keyboard opens.
+  - While an item is being edited, a **single tap** (or long-click) on another row saves the typed name and moves the edit there. `startEditing(item, unsavedName)` does both, going straight from one id to the next so the keyboard stays open. With no edit in progress, a tap does nothing.
+  - The checkbox and delete button keep their own touch handling. The manage button is the only way into management mode without starting an edit.
+  - Done/Enter calls `renameItem(id, newName)`: it clears `editingItemId` immediately, trims, cancels on a blank or unchanged name, looks the item up by id (keeps the latest `isChecked`), and catches and logs repository errors.
+  - The adapter only sets up the `EditText` when editing starts (`ViewHolder.editingBoundId`), and `setEditingItem` rebinds just the affected rows, so a list emission while typing keeps the text. The typed text is also kept in the adapter (`editingText`), so it survives the row being recycled.
+  - Closing the keyboard (Back or its own close button) calls `cancelEditing()`: the typed text is discarded and the list stays in management mode. The keyboard consumes that Back press, so `GroceryListActivity` watches keyboard visibility through window insets instead. Switching apps doesn't cancel the edit.
+  - Entering management mode without an edit closes the add-item keyboard.
+
+**To decide:** unsaved edits are also discarded on X. Decide if that's wanted (discarding on Back is, and moving to another item saves).
 
 ### Known bugs
 
-- **Offline delete lost on app close** — if the user deletes an item while offline then force-kills the app, Firestore's queued write is not guaranteed to flush when back online. Fix requires WorkManager (see `docs/IDEAS.md` — Guaranteed remote deletes).
+- **Offline delete lost on app close** — if the user deletes an item while offline then force-kills the app, Firestore's queued write is not guaranteed to flush when back online. Fix requires WorkManager (see `docs/IDEAS.md` — Guaranteed remote writes). The same applies to updates.
 
----
-
-## Next priorities
-
-1. **Fix checkbox crash** — implement `setChecked()` in `FirestoreGroceryRepository` and `SyncedGroceryRepository`
-2. **Remaining repository TODOs** — `update()`, `setChecked()`, `allItems` Flow in `FirestoreGroceryRepository` and `SyncedGroceryRepository`
+### Tests
+- Unit tests (`src/test`, JUnit 5 + MockK) are preferred. Firestore is mocked, so tests verify the calls made (document ID + data), not stored state — don't "insert first" to set up an update/delete test.
+- `GroceryDaoTest` (`src/androidTest`) is the exception: it checks real Room behaviour, e.g. `updateItem` returns 0 for a missing item. Needs an emulator/device.
+- Running Gradle from a terminal needs `JAVA_HOME` set to Android Studio's bundled JDK (`C:\Program Files\Android\Android Studio\jbr`).

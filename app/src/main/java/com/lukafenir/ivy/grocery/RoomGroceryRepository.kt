@@ -11,7 +11,10 @@ class RoomGroceryRepository(private val groceryDao: GroceryDao) : GroceryReposit
     }
 
     override suspend fun update(item: GroceryItem){
-        groceryDao.updateItem(item)
+        val rowsUpdate = groceryDao.updateItem(item)
+        if (rowsUpdate == 0) {
+            throw ItemNotFoundException(item.id)
+        }
     }
 
     override suspend fun delete(item: GroceryItem){

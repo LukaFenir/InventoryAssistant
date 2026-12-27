@@ -2,6 +2,7 @@ package com.lukafenir.ivy.grocery
 
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
@@ -33,10 +34,38 @@ class SyncedGroceryRepositoryTest {
 
         val insertedId = repository.insert(item)
 
-        coVerify { local.insert(item) }
-        coVerify { remote.insert(item.copy(id = generatedId.toInt())) }
+        coVerifyOrder {
+            local.insert(item)
+            remote.insert(item.copy(id = generatedId.toInt()))
+        }
         assertEquals(generatedId, insertedId)
 
+    }
+
+    @Test
+    @DisplayName("WHEN update called THEN item is updated in local and remote")
+    fun update_callsUpdateOnLocalAndRemote() = runTest {
+        val item = GroceryItem(id = 42, name = "Red Milk", isChecked = false)
+        coEvery { local.update(item) } just runs
+        coEvery { remote.update(item) } just runs
+
+        repository.update(item)
+
+        coVerifyOrder {
+            local.update(item)
+            remote.update(item)
+        }
+    }
+
+    @Test
+    @DisplayName("WHEN local update fails THEN remote update is not called")
+    fun update_localFailure_doesNotUpdateRemote() = runTest {
+        val item = GroceryItem(id = 42, name = "Red Milk", isChecked = false)
+        coEvery { local.update(item) } throws RuntimeException("DB error")
+
+        runCatching { repository.update(item) }
+
+        coVerify(exactly = 0) { remote.update(any()) }
     }
 
     // No tests for remote failures as the remote implementation handles retries internally
@@ -50,8 +79,10 @@ class SyncedGroceryRepositoryTest {
 
         repository.delete(itemToDelete)
 
-        coVerify { local.delete(itemToDelete) }
-        coVerify { remote.delete(itemToDelete) }
+        coVerifyOrder {
+            local.delete(itemToDelete)
+            remote.delete(itemToDelete)
+        }
     }
 
     @Test
@@ -74,8 +105,10 @@ class SyncedGroceryRepositoryTest {
 
         repository.setChecked(itemToCheck.id, true)
 
-        coVerify { local.setChecked(itemToCheck.id, true) }
-        coVerify { remote.setChecked(itemToCheck.id, true) }
+        coVerifyOrder {
+            local.setChecked(itemToCheck.id, true)
+            remote.setChecked(itemToCheck.id, true)
+        }
     }
 
     @Test
