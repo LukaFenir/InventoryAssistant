@@ -13,6 +13,7 @@ lifecycle = "2.10.0"
 activity = "1.12.4"
 coroutinesTest = "1.10.2"
 mockk = "1.14.9"
+kotlinxSerialization = "1.8.1"
 googleServices = "4.4.4"
 firebaseBom = "34.11.0"
 firebaseAuthKtx = "23.2.1"
@@ -34,6 +35,7 @@ androidx-room-testing = { group = "androidx.room", name = "room-testing", versio
 androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
+kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinxSerialization" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-auth-ktx = { group = "com.google.firebase", name = "firebase-auth-ktx", version.ref = "firebaseAuthKtx" }

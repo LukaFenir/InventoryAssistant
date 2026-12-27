@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.forEach
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -29,10 +30,13 @@ class GroceryViewModel(private val repository: GroceryRepository) : ViewModel() 
         initialValue = emptyList()
     )
 
+    /** Adds an item to the bottom of the list. */
     fun addItem(name: String) {
         viewModelScope.launch {
             if(name.isNotBlank()) {
-                repository.insert(GroceryItem(name = name.trim()))
+                // Not allItems.value: it is still empty until the database has loaded
+                val lastPosition = repository.allItems.first().maxOfOrNull { it.position } ?: -1
+                repository.insert(GroceryItem(name = name.trim(), position = lastPosition + 1))
             }
         }
     }

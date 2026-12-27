@@ -70,6 +70,16 @@ class GroceryDaoTest {
     }
 
     @Test
+    fun getAllItems_ordersByPositionThenId() = runTest {
+        dao.insertItem(GroceryItem(name = "Milk", position = 2))
+        dao.insertItem(GroceryItem(name = "Eggs", position = 1))
+        dao.insertItem(GroceryItem(name = "Bread", position = 1))
+
+        val names = dao.getAllItems().first().map { it.name }
+        assertEquals(listOf("Eggs", "Bread", "Milk"), names)
+    }
+
+    @Test
     fun updateItem_changesItemName() = runTest {
         dao.insertItem(GroceryItem(name = "Milk"))
         val items = dao.getAllItems().first()

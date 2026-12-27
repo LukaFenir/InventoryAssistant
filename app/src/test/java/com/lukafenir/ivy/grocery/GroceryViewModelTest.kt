@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -66,6 +67,18 @@ class GroceryViewModelTest {
         assertEquals(false, items[0].isChecked, "The item should be unchecked")
 
         collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("GIVEN positions with gaps WHEN addItem called THEN item is positioned after the last one")
+    fun addItem_positionsItemLast() = runTest {
+        repository.insert(GroceryItem(name = "Milk", position = 2))
+        repository.insert(GroceryItem(name = "Eggs", position = 7))
+
+        // No subscriber, so allItems.value is still empty, as it is just after launch
+        viewModel.addItem("Bread")
+
+        assertEquals(8, repository.allItems.first().single { it.name == "Bread" }.position)
     }
 
     @ParameterizedTest

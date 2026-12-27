@@ -85,4 +85,6 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.room.testing)
+    // room-testing needs a newer version than the app uses, and tests are held to the app's version
+    debugImplementation(libs.kotlinx.serialization.core)
 }

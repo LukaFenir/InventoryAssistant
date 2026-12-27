@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface GroceryDao {
 
-    @Query("SELECT * FROM grocery_items")
+    @Query("SELECT * FROM grocery_items ORDER BY position, id")
     fun getAllItems(): Flow<List<GroceryItem>>
 
     @Insert

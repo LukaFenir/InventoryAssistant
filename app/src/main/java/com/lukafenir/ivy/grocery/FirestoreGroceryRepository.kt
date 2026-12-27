@@ -35,7 +35,8 @@ class FirestoreGroceryRepository(private val firestore: FirebaseFirestore = Fire
 
     private fun GroceryItem.toMap() = mapOf(
         "name" to name,
-        "isChecked" to isChecked
+        "isChecked" to isChecked,
+        "position" to position
     )
 
 }

@@ -44,13 +44,13 @@ class FirestoreGroceryRepositoryTest {
     @Test
     @DisplayName("WHEN insert called THEN item is written to Firestore with correct data")
     fun insert_writesItemToFirestore() = runTest {
-        val item = GroceryItem(id = 1, name = "Milk")
+        val item = GroceryItem(id = 1, name = "Milk", position = 3)
         every { itemsCollection.document("1") } returns itemDocument
         every { itemDocument.set(any()) } returns voidTask
 
         val insertedId = repository.insert(item)
 
-        verify(exactly = 1) { itemDocument.set(mapOf("name" to "Milk", "isChecked" to false)) }
+        verify(exactly = 1) { itemDocument.set(mapOf("name" to "Milk", "isChecked" to false, "position" to 3)) }
         assertEquals(1, insertedId)
     }
 
@@ -72,9 +72,9 @@ class FirestoreGroceryRepositoryTest {
         every { itemsCollection.document("1") } returns itemDocument
         every { itemDocument.set(any()) } returns voidTask
 
-        repository.update(GroceryItem(id = 1, name = "Red Milk"))
+        repository.update(GroceryItem(id = 1, name = "Red Milk", position = 3))
 
-        verify(exactly = 1) { itemDocument.set(mapOf("name" to "Red Milk", "isChecked" to false)) }
+        verify(exactly = 1) { itemDocument.set(mapOf("name" to "Red Milk", "isChecked" to false, "position" to 3)) }
     }
 
     @Test
