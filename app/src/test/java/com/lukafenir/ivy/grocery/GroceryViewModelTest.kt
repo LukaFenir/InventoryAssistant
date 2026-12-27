@@ -415,7 +415,114 @@ class GroceryViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    @DisplayName("WHEN finishEditing called THEN name is saved AND editing ends in management mode")
+    fun finishEditing_savesNameAndEndsEditing() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+        viewModel.startEditing(viewModel.allItems.value[0])
+
+        viewModel.finishEditing("Cheese")
+
+        assertEquals("Cheese", viewModel.allItems.value[0].name)
+        assertEquals(null, viewModel.editingItemId.value, "Editing should have ended")
+        assertTrue(viewModel.isInManagementMode.value, "Should still be in management mode")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("GIVEN nothing is being edited WHEN finishEditing called THEN nothing is saved")
+    fun finishEditingWhenNotEditing_savesNothing() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        viewModel.addItem("Milk")
+
+        viewModel.finishEditing("Cheese")
+
+        assertEquals(0, repository.updateCallCount, "Repository update should not be called")
+
+        collectJob.cancel()
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @MethodSource("reorderArguments")
+    @DisplayName("WHEN reorderItems called THEN items are in the new order")
+    fun reorderItems_changesOrder(orderedIds: List<Int>, expectedNames: List<String>) = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        listOf("Milk", "Eggs", "Bread").forEach { viewModel.addItem(it) }
+
+        viewModel.reorderItems(orderedIds)
+
+        assertEquals(expectedNames, viewModel.allItems.value.map { it.name })
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN reorderItems called THEN only moved items are written AND they keep name and isChecked")
+    fun reorderItems_writesOnlyMovedItems() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        listOf("Milk", "Eggs", "Bread").forEach { viewModel.addItem(it) }
+        viewModel.setChecked(3, true)
+
+        viewModel.reorderItems(listOf(1, 3, 2))
+
+        assertEquals(
+            listOf(
+                listOf(
+                    GroceryItem(id = 3, name = "Bread", isChecked = true, position = 1),
+                    GroceryItem(id = 2, name = "Eggs", position = 2)
+                )
+            ),
+            repository.updatePositionsCalls
+        )
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("GIVEN positions with gaps WHEN reorderItems called with the same order THEN nothing is written")
+    fun reorderItemsWithSameOrder_writesNothing() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        listOf("Milk", "Eggs", "Bread").forEach { viewModel.addItem(it) }
+        viewModel.deleteItem(viewModel.allItems.value[1])
+
+        viewModel.reorderItems(listOf(1, 3))
+
+        assertTrue(repository.updatePositionsCalls.isEmpty())
+
+        collectJob.cancel()
+    }
+
+    @Test
+    @DisplayName("WHEN repository throws on reorder THEN doesn't crash AND order is kept")
+    fun reorderItemsRepositoryThrows_doesNotCrash() = runTest {
+        val collectJob = launch(testDispatcher) { viewModel.allItems.collect {} }
+        listOf("Milk", "Eggs").forEach { viewModel.addItem(it) }
+        repository.shouldThrowOnUpdatePositions = true
+
+        // An uncaught exception here would fail the test
+        viewModel.reorderItems(listOf(2, 1))
+        advanceUntilIdle()
+
+        assertEquals(1, repository.updatePositionsCalls.size, "Reorder should have been attempted")
+        assertEquals(listOf("Milk", "Eggs"), viewModel.allItems.value.map { it.name })
+
+        collectJob.cancel()
+    }
+
     companion object {
+        @JvmStatic
+        fun reorderArguments() = listOf(
+            // Moved down, moved up
+            Arguments.of(listOf(2, 3, 1), listOf("Eggs", "Bread", "Milk")),
+            Arguments.of(listOf(3, 1, 2), listOf("Bread", "Milk", "Eggs")),
+            // An id that no longer exists is ignored
+            Arguments.of(listOf(3, 77, 2, 1), listOf("Bread", "Eggs", "Milk")),
+            // An item the caller didn't know about goes last
+            Arguments.of(listOf(3, 1), listOf("Bread", "Milk", "Eggs")),
+        )
+
         @JvmStatic
         fun whitespaceArguments() = listOf(
             Arguments.of(" Milk", "Milk"),

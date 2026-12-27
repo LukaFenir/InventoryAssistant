@@ -76,6 +76,30 @@ class GroceryViewModel(private val repository: GroceryRepository) : ViewModel() 
         }
     }
 
+    /**
+     * Saves a new list order. Only the ids are taken from the caller; everything else comes from
+     * the latest items, and only items whose position changed are written.
+     */
+    fun reorderItems(orderedIds: List<Int>) {
+        val items = allItems.value
+        val reordered = items.inOrder(orderedIds)
+        if (reordered == items) return
+
+        val moved = reordered
+            .mapIndexed { index, item -> item.copy(position = index) }
+            .filterNot { it in items }
+
+        viewModelScope.launch {
+            try {
+                repository.updatePositions(moved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to reorder items", e)
+            }
+        }
+    }
+
     fun deleteItem(item: GroceryItem) {
         viewModelScope.launch {
             repository.delete(item)
@@ -95,6 +119,13 @@ class GroceryViewModel(private val repository: GroceryRepository) : ViewModel() 
         }
         _editingItemId.value = item.id
         _isInManagementMode.value = true
+    }
+
+    /** Saves [unsavedName] to the item being edited, if any, and ends editing. */
+    fun finishEditing(unsavedName: String?) {
+        val id = _editingItemId.value ?: return
+        _editingItemId.value = null
+        if (unsavedName != null) saveName(id, unsavedName)
     }
 
     /** Ends editing without saving, and stays in management mode. */

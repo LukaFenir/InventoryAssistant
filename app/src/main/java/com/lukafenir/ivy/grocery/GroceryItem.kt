@@ -14,3 +14,9 @@ data class GroceryItem(
     @ColumnInfo(defaultValue = "0")
     val position: Int = 0
 )
+
+/** Sorts items to match [orderedIds]. Items it doesn't mention go last, in their current order. */
+fun List<GroceryItem>.inOrder(orderedIds: List<Int>): List<GroceryItem> {
+    val indexById = orderedIds.withIndex().associate { (index, id) -> id to index }
+    return sortedBy { indexById[it.id] ?: Int.MAX_VALUE }
+}
