@@ -122,6 +122,32 @@ class SyncedGroceryRepositoryTest {
         coVerify(exactly = 0) { remote.setChecked(any(), any()) }
     }
 
+    @Test
+    @DisplayName("WHEN updatePositions called THEN positions are updated in local and remote")
+    fun updatePositions_updatesLocalAndRemote() = runTest {
+        val items = listOf(GroceryItem(id = 1, name = "Milk", position = 1))
+        coEvery { local.updatePositions(items) } just runs
+        coEvery { remote.updatePositions(items) } just runs
+
+        repository.updatePositions(items)
+
+        coVerifyOrder {
+            local.updatePositions(items)
+            remote.updatePositions(items)
+        }
+    }
+
+    @Test
+    @DisplayName("WHEN local updatePositions fails THEN remote updatePositions is not called")
+    fun updatePositions_localFailure_doesNotUpdateRemote() = runTest {
+        val items = listOf(GroceryItem(id = 1, name = "Milk", position = 1))
+        coEvery { local.updatePositions(items) } throws RuntimeException("DB error")
+
+        runCatching { repository.updatePositions(items) }
+
+        coVerify(exactly = 0) { remote.updatePositions(any()) }
+    }
+
     private suspend fun setupItems(): List<GroceryItem> {
         val item1 = GroceryItem(name = "Milk")
         val item2 = GroceryItem(name = "Eggs")

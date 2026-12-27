@@ -33,6 +33,13 @@ class FirestoreGroceryRepository(private val firestore: FirebaseFirestore = Fire
         itemsCollection.document(id.toString()).update(mapOf("isChecked" to isChecked)).await()
     }
 
+    override suspend fun updatePositions(items: List<GroceryItem>) {
+        // set(), like update(): one missing document would make a whole batch of update() calls fail
+        val batch = firestore.batch()
+        items.forEach { batch.set(itemsCollection.document(it.id.toString()), it.toMap()) }
+        batch.commit().await()
+    }
+
     private fun GroceryItem.toMap() = mapOf(
         "name" to name,
         "isChecked" to isChecked,

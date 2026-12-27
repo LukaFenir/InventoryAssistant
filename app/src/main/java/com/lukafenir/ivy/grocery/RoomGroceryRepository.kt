@@ -24,4 +24,8 @@ class RoomGroceryRepository(private val groceryDao: GroceryDao) : GroceryReposit
     override suspend fun setChecked(id: Int, isChecked: Boolean){
         groceryDao.setChecked(id, isChecked)
     }
+
+    override suspend fun updatePositions(items: List<GroceryItem>) {
+        groceryDao.updatePositions(items)
+    }
 }

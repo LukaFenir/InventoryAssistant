@@ -14,4 +14,7 @@ interface GroceryRepository {
 
     suspend fun setChecked(id: Int, isChecked: Boolean)
 
+    /** Saves the position of each of [items], which only need to be the ones that moved. */
+    suspend fun updatePositions(items: List<GroceryItem>)
+
 }

@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.WriteBatch
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -132,6 +133,46 @@ class FirestoreGroceryRepositoryTest {
 
         assertThrows<FirebaseException> {
             repository.setChecked(itemToCheck.id, true)
+        }
+    }
+
+    @Test
+    @DisplayName("WHEN updatePositions called THEN all items are written to Firestore in one batch")
+    fun updatePositions_writesItemsInOneBatch() = runTest {
+        val batch = mockk<WriteBatch>()
+        val otherDocument = mockk<DocumentReference>()
+        every { firestore.batch() } returns batch
+        every { itemsCollection.document("1") } returns itemDocument
+        every { itemsCollection.document("2") } returns otherDocument
+        every { batch.set(any(), any()) } returns batch
+        every { batch.commit() } returns voidTask
+
+        repository.updatePositions(
+            listOf(
+                GroceryItem(id = 1, name = "Milk", isChecked = true, position = 1),
+                GroceryItem(id = 2, name = "Eggs", position = 0)
+            )
+        )
+
+        verify(exactly = 1) {
+            batch.set(itemDocument, mapOf("name" to "Milk", "isChecked" to true, "position" to 1))
+            batch.set(otherDocument, mapOf("name" to "Eggs", "isChecked" to false, "position" to 0))
+            batch.commit()
+        }
+    }
+
+    @Test
+    @DisplayName("GIVEN call to firestore fails WHEN updatePositions called THEN exception is thrown")
+    fun updatePositions_throwsExceptionOnFirestoreFailure() = runTest {
+        val batch = mockk<WriteBatch>()
+        every { firestore.batch() } returns batch
+        every { itemsCollection.document("1") } returns itemDocument
+        every { batch.set(any(), any()) } returns batch
+        every { batch.commit() } returns voidTask
+        every { voidTask.exception } returns FirebaseException("Firestore error")
+
+        assertThrows<FirebaseException> {
+            repository.updatePositions(listOf(GroceryItem(id = 1, name = "Milk", position = 1)))
         }
     }
 

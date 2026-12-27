@@ -35,4 +35,10 @@ class SyncedGroceryRepository (
         remote.setChecked(id, isChecked)
         Log.d("SyncedGroceryRepository", "Item checked in local and remote: $id")
     }
+
+    override suspend fun updatePositions(items: List<GroceryItem>) {
+        local.updatePositions(items)
+        remote.updatePositions(items)
+        Log.d("SyncedGroceryRepository", "Positions updated in local and remote: ${items.map { it.id }}")
+    }
 }

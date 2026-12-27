@@ -14,13 +14,15 @@ class FakeGroceryRepository : GroceryRepository {
     var deleteCallCount = 0
     var shouldThrowOnUpdate = false
     var updateCallCount = 0
+    var shouldThrowOnUpdatePositions = false
+    val updatePositionsCalls = mutableListOf<List<GroceryItem>>()
 
     override val allItems: Flow<List<GroceryItem>> = itemsFlow
 
     override suspend fun insert(item: GroceryItem): Long {
         val assignedId = nextId++
         items.add(item.copy(id = assignedId))
-        itemsFlow.value = items.toList()
+        emitItems()
         return assignedId.toLong()
     }
 
@@ -30,7 +32,7 @@ class FakeGroceryRepository : GroceryRepository {
         val index = items.indexOfFirst { it.id == item.id }
         if (index != -1) {
             items[index] = item
-            itemsFlow.value = items.toList()
+            emitItems()
         }
     }
 
@@ -38,14 +40,28 @@ class FakeGroceryRepository : GroceryRepository {
         deleteCallCount++
         if (shouldHangOnDelete) suspendCancellableCoroutine<Unit> { /* never resumes */ }
         items.removeAll { it.id == item.id }
-        itemsFlow.value = items.toList()
+        emitItems()
     }
 
     override suspend fun setChecked(id: Int, isChecked: Boolean) {
         val index = items.indexOfFirst { it.id == id }
         if (index != -1) {
             items[index] = items[index].copy(isChecked = isChecked)
-            itemsFlow.value = items.toList()
+            emitItems()
         }
+    }
+
+    override suspend fun updatePositions(items: List<GroceryItem>) {
+        updatePositionsCalls.add(items)
+        if (shouldThrowOnUpdatePositions) throw ItemNotFoundException(items.first().id)
+        items.forEach { moved ->
+            val index = this.items.indexOfFirst { it.id == moved.id }
+            if (index != -1) this.items[index] = this.items[index].copy(position = moved.position)
+        }
+        emitItems()
+    }
+
+    private fun emitItems() {
+        itemsFlow.value = items.sortedWith(compareBy({ it.position }, { it.id }))
     }
 }

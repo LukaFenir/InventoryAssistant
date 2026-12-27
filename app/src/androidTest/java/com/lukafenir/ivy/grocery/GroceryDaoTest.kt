@@ -162,4 +162,42 @@ class GroceryDaoTest {
         val finalItems = dao.getAllItems().first()
         assertEquals("Item should be unchecked", false, finalItems[0].isChecked)
     }
+
+    @Test
+    fun updatePositions_changesOrderButNotOtherFields() = runTest {
+        val milkId = dao.insertItem(GroceryItem(name = "Milk", isChecked = true, position = 0)).toInt()
+        val eggsId = dao.insertItem(GroceryItem(name = "Eggs", position = 1)).toInt()
+
+        dao.updatePositions(
+            listOf(
+                GroceryItem(id = milkId, name = "Old name", isChecked = false, position = 1),
+                GroceryItem(id = eggsId, name = "Eggs", position = 0)
+            )
+        )
+
+        assertEquals(
+            listOf(
+                GroceryItem(id = eggsId, name = "Eggs", position = 0),
+                GroceryItem(id = milkId, name = "Milk", isChecked = true, position = 1)
+            ),
+            dao.getAllItems().first()
+        )
+    }
+
+    @Test
+    fun updatePositionsWithMissingItem_throwsAndChangesNothing() = runTest {
+        val milkId = dao.insertItem(GroceryItem(name = "Milk", position = 0)).toInt()
+
+        val result = runCatching {
+            dao.updatePositions(
+                listOf(
+                    GroceryItem(id = milkId, name = "Milk", position = 5),
+                    GroceryItem(id = milkId + 1, name = "Deleted", position = 6)
+                )
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is ItemNotFoundException)
+        assertEquals("Position should be rolled back", 0, dao.getAllItems().first()[0].position)
+    }
 }

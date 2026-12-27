@@ -79,4 +79,15 @@ class RoomGroceryRepositoryTest {
 
         coVerify { dao.setChecked(item.id, true) }
     }
+
+    @Test
+    @DisplayName("WHEN updatePositions called THEN DAO updatePositions is called")
+    fun updatePositions_callsDaoUpdatePositions() = runTest {
+        val items = listOf(GroceryItem(id = 1, name = "Milk", position = 1))
+        coEvery { dao.updatePositions(items) } returns Unit
+
+        repository.updatePositions(items)
+
+        coVerify { dao.updatePositions(items) }
+    }
 }
