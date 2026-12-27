@@ -36,4 +36,4 @@ Inventory Assistant (Ivy) is an educational Android project built as a hands-on 
 
 ## Status
 
-This is a work in progress. Data is persisted locally using Room and copied to Firestore. Editing item names is in progress. Planned next steps include syncing changes between devices and reordering items.
+This is a work in progress. Data is persisted locally using Room and copied to Firestore. Items can be renamed and reordered. Planned next steps include syncing changes between devices.

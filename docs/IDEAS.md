@@ -8,6 +8,7 @@
   WorkManager would persist the delete job across process death and retry with backoff until the server acknowledges. This is where architecture gets genuinely hard — conflict resolution in particular (e.g. item deleted locally but modified remotely before the delete syncs). 
   **Pre-requisite: Hilt DI migration** (see above).
 - Reading from Firestore — once other devices' changes are pulled into Room, `FirestoreGroceryRepository.update()` using `set()` will overwrite every field, so an edit could undo a tick made on another device. At that point consider field-level `update()` calls (like `setChecked`) or a conflict strategy.
+    - Documents written before reordering was added (#16) have no `position` until they are next written, so reading them needs a fallback.
 - Multiple lists — e.g. separate lists for different shops or weeks. Introduces relational data (one-to-many) in Room and more complex state management.
 - Home screen widget — a quick-glance shopping list widget. Widgets have their own lifecycle and data access patterns, quite different from Activities.
 - Multi-module project — splitting into :app, :data, :grocery, :settings modules. Enforces boundaries at the build level rather than just by convention.
@@ -17,8 +18,3 @@
 
 - Finish editing item names (#2) — see `CLAUDE.md` for the remaining steps
 - Sync data between devices
-- Reordering items — the 6-dot handles already show in management mode but do nothing yet. The plan:
-    - Dragging a handle reorders the list (`ItemTouchHelper`, started by touching the handle, not by long-click, which means rename).
-    - The order is saved: a position column on `GroceryItem`, `ORDER BY` in the DAO, and a Room migration that keeps existing items (the database is still version 1, so this is its first migration).
-    - The order syncs to Firestore, local first like every other write.
-    - Give the handle an accessible label and a non-drag way to move items (it is hidden from screen readers until it works).
