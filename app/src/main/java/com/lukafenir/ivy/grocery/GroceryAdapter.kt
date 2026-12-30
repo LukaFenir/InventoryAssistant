@@ -1,5 +1,6 @@
 package com.lukafenir.ivy.grocery
 
+import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import androidx.transition.Visibility
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.lukafenir.ivy.R
 
 class GroceryAdapter(
@@ -33,6 +35,7 @@ class GroceryAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = getItem(position)
         holder.groceryName.text = item.name
+        holder.showChecked(item.isChecked)
 
         if (isInManagementMode){
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
@@ -46,16 +49,31 @@ class GroceryAdapter(
             holder.groceryCheckBox.setOnCheckedChangeListener { _, isChecked ->
                 onCheckedChanged(item, isChecked)
             }
-            holder.itemView.setOnClickListener(null)
-            holder.itemView.setOnLongClickListener { onLongClick(item); true }
+            holder.groceryCard.setOnLongClickListener { onLongClick(item); true }
             holder.groceryDeleteButton.visibility = View.GONE
         }
     }
 
     class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        val groceryCard: MaterialCardView = itemView.findViewById(R.id.groceryCard)
         val groceryName: TextView = itemView.findViewById(R.id.groceryName)
         val groceryCheckBox: CheckBox = itemView.findViewById(R.id.groceryCheckBox)
         val groceryDeleteButton: MaterialButton = itemView.findViewById(R.id.groceryDeleteButton)
+
+        /** Crosses out and fades a checked item. */
+        fun showChecked(isChecked: Boolean) {
+            groceryName.paintFlags = if (isChecked) {
+                groceryName.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                groceryName.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            }
+            // Fade the card, not itemView: RecyclerView's item animator resets itemView's alpha to 1
+            groceryCard.alpha = if (isChecked) CHECKED_ALPHA else 1f
+        }
+    }
+
+    private companion object {
+        const val CHECKED_ALPHA = 0.5f
     }
 }
 
