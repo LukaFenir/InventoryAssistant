@@ -22,11 +22,7 @@ Iteration roadmap (from `ARCHITECTURE_EVOLUTION.md`):
 
 ---
 
-## Current branch: `main`
-
-*No feature branch in progress — next branch will document its scope here.*
-
-### Known bugs
+## Known bugs
 
 - **Offline delete lost on app close** — if the user deletes an item while offline then force-kills the app, Firestore's queued write is not guaranteed to flush when back online. Fix requires WorkManager (see `docs/IDEAS.md` — Guaranteed remote deletes).
 
@@ -34,5 +30,5 @@ Iteration roadmap (from `ARCHITECTURE_EVOLUTION.md`):
 
 ## Next priorities
 
-1. **Fix checkbox crash** — implement `setChecked()` in `FirestoreGroceryRepository` and `SyncedGroceryRepository`
-2. **Remaining repository TODOs** — `update()`, `setChecked()`, `allItems` Flow in `FirestoreGroceryRepository` and `SyncedGroceryRepository`
+1. **Item updates** — implement `update()` in `FirestoreGroceryRepository` and `SyncedGroceryRepository`
+2. **Read changes from Firestore** — implement the `allItems` Flow in `FirestoreGroceryRepository`, so changes from other devices show up
