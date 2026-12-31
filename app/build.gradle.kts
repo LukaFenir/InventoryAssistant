@@ -34,6 +34,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 
     compileOptions {
@@ -72,6 +73,11 @@ dependencies {
     testImplementation(libs.mockk)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Robolectric tests (e.g. GroceryAdapterTest) use the JUnit4 @RunWith style;
+    // the vintage engine lets the JUnit5 platform run them alongside the Jupiter tests.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.vintage.engine)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.kotlinx.coroutines.test)

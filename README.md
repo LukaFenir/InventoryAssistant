@@ -24,6 +24,7 @@ Inventory Assistant (Ivy) is an educational Android project built as a hands-on 
 - **Persistence:** Room for local storage of shopping list state
 - **Data layer:** Repository pattern to abstract data access from the UI
 - **Reactive state:** Kotlin Flow and StateFlow for real-time UI updates
+- **Testing:** JUnit and MockK for unit tests, with Robolectric for tests that need Android views
 - **Min SDK:** 24 (Android 7.0)
 - **Target SDK:** 36 (Android 16)
 

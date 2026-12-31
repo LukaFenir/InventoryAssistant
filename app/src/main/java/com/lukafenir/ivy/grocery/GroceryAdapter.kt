@@ -36,6 +36,7 @@ class GroceryAdapter(
         val item = getItem(position)
         holder.groceryName.text = item.name
         holder.showChecked(item.isChecked)
+        holder.groceryCard.setOnLongClickListener { onLongClick(item); true }
 
         if (isInManagementMode){
             holder.groceryCheckBox.setOnCheckedChangeListener(null)
@@ -49,8 +50,8 @@ class GroceryAdapter(
             holder.groceryCheckBox.setOnCheckedChangeListener { _, isChecked ->
                 onCheckedChanged(item, isChecked)
             }
-            holder.groceryCard.setOnLongClickListener { onLongClick(item); true }
             holder.groceryDeleteButton.visibility = View.GONE
+            holder.groceryDeleteButton.setOnClickListener(null)
         }
     }
 
